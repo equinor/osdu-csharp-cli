@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/equinor/osdu-csharp-cli/compare/v0.22.0...v0.23.0) (2026-12-01)
+
+
+### Features
+
+* **wellbore:** save bulk data as Parquet files ([#103](https://github.com/equinor/osdu-csharp-cli/issues/103)) ([89f1cfd](https://github.com/equinor/osdu-csharp-cli/commit/89f1cfd194977e313f2941a7face646e8d06fea2))
+
 ## [0.22.0](https://github.com/equinor/osdu-csharp-cli/compare/v0.21.1...v0.22.0) (2026-11-27)
 
 
