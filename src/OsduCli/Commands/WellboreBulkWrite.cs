@@ -26,15 +26,16 @@ namespace Equinor.OsduCli.Commands;
 /// </remarks>
 public static class WellboreBulkWrite
 {
-    /// <summary>A record type that carries bulk data: its noun, path segment and kind.</summary>
-    internal sealed record Entity(string Noun, string Path, string Kind);
+    /// <summary>A record type that carries bulk data: its noun, path segment, kind and name in the client.</summary>
+    internal sealed record Entity(string Noun, string Path, string Kind, WellboreBulkEntity Bulk);
 
     internal static readonly Entity[] Entities =
     [
-        new("welllog", "welllogs", "WellLog"),
-        new("trajectory", "wellboretrajectories", "WellboreTrajectory"),
-        new("ppfg", "ppfgdataset", "PPFGDataset"),
-        new("pressuretest", "wellpressuretestrawmeasurement", "WellPressureTestRawMeasurement"),
+        new("welllog", "welllogs", "WellLog", WellboreBulkEntity.WellLogs),
+        new("trajectory", "wellboretrajectories", "WellboreTrajectory", WellboreBulkEntity.WellboreTrajectories),
+        new("ppfg", "ppfgdataset", "PPFGDataset", WellboreBulkEntity.PpfgDataset),
+        new("pressuretest", "wellpressuretestrawmeasurement", "WellPressureTestRawMeasurement",
+            WellboreBulkEntity.WellPressureTestRawMeasurement),
     ];
 
     private const string Roles = "users.datalake.editors or users.datalake.admins";

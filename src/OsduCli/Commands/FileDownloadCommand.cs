@@ -216,45 +216,17 @@ public static class FileDownloadCommand
     /// once its checksum matches, so a failed or interrupted download never leaves a partial
     /// or wrong file under the name asked for.
     /// </summary>
-    /// <remarks>
-    /// The directory is created first: <c>--path logs/</c> names one that may not exist yet,
-    /// and opening the file in it failed with an unexplained exception. The partial file's
-    /// name is unique to the run, and in the same directory so the move into place is a
-    /// rename: a fixed name made a second download to the same path fail to open it. It is
-    /// short and owes nothing to the destination's, which built on, pushed a valid name near
-    /// the 255-byte limit past it.
-    /// </remarks>
-    internal static async Task<Saved> SaveAsync(
+    internal static Task<Saved> SaveAsync(
         HttpClient http, string url, string destination, bool force, Source source,
         TextWriter? progress, CancellationToken cancellationToken)
     {
         var expected = Expected(source);
-        var directory = Path.GetDirectoryName(destination)!;
-        Directory.CreateDirectory(directory);
-        var partial = Path.Combine(directory, $".osducs-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4))}.part");
-        // Created, never reused: a file already there under the name is someone else's, and
-        // is neither truncated nor, below, deleted.
-        var file = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        var moved = false;
-        try
+        return PartialFile.SaveAsync(destination, force, async file =>
         {
-            SignedUrlTransfer.Received received;
-            await using (file)
-            {
-                received = await SignedUrlTransfer.DownloadAsync(
-                    http, url, file, expected?.Algorithm ?? HashAlgorithmName.MD5, progress, cancellationToken);
-            }
-
-            var outcome = Check(received, expected, source);
-            File.Move(partial, destination, overwrite: force);
-            moved = true;
-            return new Saved(received.Bytes, outcome);
-        }
-        finally
-        {
-            if (!moved)
-                TryDelete(partial);
-        }
+            var received = await SignedUrlTransfer.DownloadAsync(
+                http, url, file, expected?.Algorithm ?? HashAlgorithmName.MD5, progress, cancellationToken);
+            return new Saved(received.Bytes, Check(received, expected, source));
+        });
     }
 
     /// <summary>A recorded checksum this can verify: its algorithm, and the hash it names.</summary>
@@ -332,21 +304,6 @@ public static class FileDownloadCommand
             };
 
     private static bool IsHex(string text) => text.Length % 2 == 0 && text.All(char.IsAsciiHexDigit);
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (IOException)
-        {
-            // Left behind rather than hiding the failure that got here.
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
-    }
 
     private static string? Text(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text)

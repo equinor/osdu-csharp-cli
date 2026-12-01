@@ -42,8 +42,10 @@ their options; `record add` is in [USAGE.md](USAGE.md#writing-records), and the 
 [USAGE.md](USAGE.md#listing-every-group), nor `osducs index gaps`, which finds records Search has not
 indexed, and `osducs index status`, which counts per kind the records indexed with a problem;
 see [USAGE.md](USAGE.md#finding-records-search-has-not-indexed) and
-[USAGE.md](USAGE.md#counting-records-indexed-with-a-problem). Run `osducs --help` for the full
-tree.
+[USAGE.md](USAGE.md#counting-records-indexed-with-a-problem). Nor are the Wellbore DDMS `data add`
+and `data session send`, which send a file of bulk data, and `--parquet` and `--force` on its
+`data get` and `version data`, which save one; see [USAGE.md](USAGE.md#wellbore-bulk-data). Run
+`osducs --help` for the full tree.
 
 Each command says what it **requires**: the roles its service's spec documents, which are also
 what `--help` and a refused request show. They are what the spec says, not a guarantee; a

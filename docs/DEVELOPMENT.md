@@ -73,6 +73,7 @@ Both packages come from GitHub Packages, which needs a token even though they ar
 | `Commands/CompletionCommand.cs` | `osducs completion`: shell completion scripts, and the hidden command they call. |
 | `Commands/RecordAddCommand.cs` | `osducs record add`: creates or updates records of any kind, asking before it updates one that exists. |
 | `Commands/WellboreBulkWrite.cs` | `<noun> data add` and `data session send` for the four Wellbore DDMS types with bulk data: JSON or Parquet files sent as they are, and several through an upload session. |
+| `Commands/WellboreBulkRead.cs` | `--parquet` on `<noun> data get` and `version data` for the same types: the bulk data streamed to a Parquet file. |
 | `Commands/SubscriptionSecrets.cs` | `subscription add`, `update-secret` and `find`: sent and read as JSON, since the client's models lose a subscription's secret, and kept out of `--debug`. |
 | `Commands/GroupListAll.cs` | `osducs group list --all`: every group in the data partition, added to the generated `group list`. |
 | `Commands/FileUploadCommand.cs`, `FileDownloadCommand.cs` | `osducs file upload` and `file download`: a file's bytes through the File service's signed URLs, checked against its checksum. |
@@ -88,6 +89,7 @@ Both packages come from GitHub Packages, which needs a token even though they ar
 | `Runtime/Confirmation.cs` | Says what a command is about to do and where, and asks first, for a manifest's `confirm` and for `record add`. |
 | `Runtime/OptionValues.cs` | Reads an option's value inside a parse-time check without throwing when it was given without one. |
 | `Runtime/SignedUrlTransfer.cs` | Sends and fetches bytes at a signed storage URL, without the OSDU token. |
+| `Runtime/PartialFile.cs` | Writes a downloaded file so that it is either whole or not there. |
 | `Runtime/CursorPaging.cs` | Follows a cursor endpoint page by page, for a manifest's `paging`. |
 | `Runtime/TextBodyParseNodeFactory.cs` | Reads an HTML or plain-text error page, so it becomes a one-line error rather than a crash. |
 | `Runtime/OutputWriter.cs`, `OutputSpec.cs`, `OsduJson.cs` | Turn a response into a table or JSON. |

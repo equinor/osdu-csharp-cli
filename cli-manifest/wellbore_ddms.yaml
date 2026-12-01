@@ -25,7 +25,8 @@
 # its name is not a trade worth making, the confirmation guard (R6) notwithstanding.
 #
 # Bulk reads return JSON here. The endpoints also offer `application/x-parquet` by content
-# negotiation, which would need binary output plumbing the CLI does not have yet.
+# negotiation, which the client's generated methods cannot ask for; `--parquet`, added by hand
+# to `<noun> data get` and `<noun> version data`, does (Commands/WellboreBulkRead.cs).
 
 service: wellbore_ddms
 spec: wellbore_ddms
