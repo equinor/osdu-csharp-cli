@@ -491,13 +491,23 @@ by `<noun> data` with `welllog`, `trajectory`, `ppfg` or `pressuretest` as the n
 
 ```bash
 osducs welllog data get --id <id> --curves MD,GR --limit 10                    # read, as JSON
+osducs welllog data get --id <id> --parquet curves.parquet                     # read, to a Parquet file
+osducs welllog version data --id <id> --version <version> --parquet logs/      # a version, named for the record and it
 osducs welllog data add --id <id> --file curves.parquet                        # the whole bulk, as a new version
 osducs welllog data add --id <id> --file part-1.parquet --file part-2.parquet  # in chunks, still one new version
 osducs welllog data add --id <id> --file gamma.json --update                   # merged into the latest version
 ```
 
-A file is Parquet or JSON — a data frame saved with `orient="split"` — and which one is read
-from the file itself, not its name. One file replaces the bulk data. Several are sent as the
+`--parquet` saves the data as a Parquet file, at a path or in a directory under the record's id,
+instead of printing it as JSON. The options that choose rows and columns work the same;
+`--describe` and `--orient` are about the JSON and cannot be combined with it. The file is
+streamed to disk and put in place only once it has all arrived, and one already there is kept
+unless `--force` is given. Where a curve has no value Parquet has a null; the service's JSON has
+the text `"NaN"`. The file has one column more than was asked for, `__index_level_0__`, the row
+number the JSON calls `index`. `data add` takes the file back as it is.
+
+A file to write is Parquet or JSON — a data frame saved with `orient="split"` — and which one is
+read from the file itself, not its name. One file replaces the bulk data. Several are sent as the
 chunks of one upload session, which the service recommends past ten million values or three
 thousand columns, and `--update` merges into the latest version instead of replacing it. Either
 way the session is committed only once every chunk has gone; a failure or Ctrl+C abandons it, so
@@ -513,8 +523,8 @@ osducs welllog data session list --id <id>
 ```
 
 `welllog version update-stats` recomputes a version's curve statistics from its bulk data.
-`--debug` leaves request and response bodies out for `data add` and `session send`: logging one
-would mean reading the whole file into memory first.
+`--debug` leaves request and response bodies out for `data add`, `session send` and `--parquet`:
+logging one would mean reading the whole file into memory first.
 
 ## Operations
 

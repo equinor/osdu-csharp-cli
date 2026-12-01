@@ -51,10 +51,21 @@ internal static partial class SignedUrlTransfer
             http, new HttpRequestMessage(HttpMethod.Get, url), HttpCompletionOption.ResponseHeadersRead,
             "download", cancellationToken);
 
-        var total = response.Content.Headers.ContentLength;
         using var hash = IncrementalHash.CreateHash(algorithm);
         await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
+        var copied = await CopyAsync(source, destination, response.Content.Headers.ContentLength, hash, progress,
+            cancellationToken);
+        return new Received(copied, hash.GetHashAndReset(), response.Content.Headers.ContentMD5);
+    }
 
+    /// <summary>
+    /// Copies <paramref name="source"/> to <paramref name="destination"/>, reporting progress and
+    /// hashing as it goes, and returns how many bytes that was.
+    /// </summary>
+    /// <param name="total">How many are expected, for the progress, or null when that is not known.</param>
+    internal static async Task<long> CopyAsync(Stream source, Stream destination, long? total, IncrementalHash? hash,
+        TextWriter? progress, CancellationToken cancellationToken)
+    {
         var buffer = new byte[BufferSize];
         var meter = new Meter("Downloaded", total, progress);
         long copied = 0;
@@ -63,7 +74,7 @@ internal static partial class SignedUrlTransfer
             int read;
             while ((read = await ReadAsync(source, buffer, cancellationToken)) > 0)
             {
-                hash.AppendData(buffer, 0, read);
+                hash?.AppendData(buffer, 0, read);
                 await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                 copied += read;
                 meter.Report(copied);
@@ -74,7 +85,7 @@ internal static partial class SignedUrlTransfer
             meter.Finish();
         }
 
-        return new Received(copied, hash.GetHashAndReset(), response.Content.Headers.ContentMD5);
+        return copied;
     }
 
     /// <summary>
