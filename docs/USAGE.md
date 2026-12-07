@@ -55,10 +55,10 @@ required setting that was not given; in a script, a missing one is an error nami
 |---|---|
 | `--server` | OSDU base URL |
 | `--partition` | data partition ID |
-| `--authority` | Entra ID authority, `https://login.microsoftonline.com/<tenant-id>` |
+| `--authority` | Entra ID authority, `https://login.microsoftonline.com/<tenant-id>`; for `oidc_client_credentials`, the provider's issuer, such as `https://<keycloak-host>/realms/<realm>` |
 | `--client-id` | the app registration to sign in through — for a browser sign-in it must allow public-client sign-in with redirect URI `http://localhost` |
 | `--scopes` | OAuth scopes, space-separated |
-| `--authentication-mode` | `msal_interactive`, as you through a browser (the default); `msal_non_interactive`, as the application with a client secret — see [Signing in as an application](#signing-in-as-an-application); or `azure`, through `az login` or an identity Azure provides — see [Signing in through Azure](#signing-in-through-azure) |
+| `--authentication-mode` | `msal_interactive`, as you through a browser (the default); `msal_non_interactive`, as the application with a client secret — see [Signing in as an application](#signing-in-as-an-application); `azure`, through `az login` or an identity Azure provides — see [Signing in through Azure](#signing-in-through-azure); or `oidc_client_credentials`, as the application with a client secret against another OpenID Connect provider such as Keycloak — see [Signing in to a community instance](#signing-in-to-a-community-instance) |
 | `--user` | optional default account |
 | `--from <profile>` | copy every setting from an existing profile; flags override what is copied |
 | `--force` | replace a profile of the same name |
@@ -220,7 +220,31 @@ and `account list` says so rather than listing the browser sign-ins.
 
 The Python CLI's other modes — `refresh_token`, and those named after a cloud provider other
 than Azure — are not supported. A profile using one is refused with that said, rather than
-signed in through a browser instead.
+signed in through a browser instead. For a Keycloak instance, see
+[Signing in to a community instance](#signing-in-to-a-community-instance).
+
+## Signing in to a community instance
+
+Community (CIMPL) OSDU instances sign in through Keycloak, not Entra ID. `oidc_client_credentials`
+signs in to any OpenID Connect provider as an application with a client secret. The authority is
+the provider's issuer, for Keycloak `https://<keycloak-host>/realms/<realm>`; osducs reads the
+token endpoint from the issuer's discovery document. A Postman environment for such an instance
+holds the values: `HOSTNAME`, `data-partition-id`, `CLIENT_ID`, `Scope`, and the realm at the
+start of `Token_Fetch_URL`.
+
+```bash
+osducs config add cimpl --server https://<instance> --partition osdu \
+  --authority https://<keycloak-host>/realms/osdu --client-id <client-id> \
+  --scopes "openid profile email" --authentication-mode oidc_client_credentials
+osducs status -c cimpl
+```
+
+The client secret is handled as for `msal_non_interactive`: asked for without being shown, copied
+with `--from`, or given in `OSDU_CLIENT_SECRET`. The scopes are sent as they are, since only
+Entra ID insists on a single `/.default`. As with any application sign-in, there is no account to
+choose, and a token is fetched once per command and not kept on disk.
+
+The Python CLI has no such mode, so it cannot use these profiles.
 
 ## Signing in through Azure
 

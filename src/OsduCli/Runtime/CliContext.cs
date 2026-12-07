@@ -102,6 +102,17 @@ public sealed class CliContext : IDisposable
                 username: null);
         }
 
+        if (signIn.Method == SignInMethod.OidcClientCredentials)
+        {
+            var secret = ApplicationSecret(config, signIn, requestedUser);
+            return new CliContext(
+                new OsduClient(config, OidcClientCredentialsTokenProvider.Create(config, secret), loggerFactory),
+                new OutputWriter(format, Console.Out),
+                config,
+                msal: null,
+                username: null);
+        }
+
         if (signIn.Method == SignInMethod.Azure)
         {
             // The account is chosen in Azure, so --user and the profile's `user` cannot choose
@@ -158,24 +169,32 @@ public sealed class CliContext : IDisposable
     /// <c>OSDU_USER</c> exported for some other profile.</para>
     /// </remarks>
     internal static MsalClientCredentialsTokenProvider ClientCredentials(
-        OsduConfig config, SignInSettings signIn, string? requestedUser, ILoggerFactory? loggerFactory)
+        OsduConfig config, SignInSettings signIn, string? requestedUser, ILoggerFactory? loggerFactory) =>
+        new(config, ApplicationSecret(config, signIn, requestedUser), loggerFactory);
+
+    /// <summary>
+    /// The client secret of a profile that signs in as an application, refusing <c>--user</c>
+    /// and a profile without a secret.
+    /// </summary>
+    internal static string ApplicationSecret(OsduConfig config, SignInSettings signIn, string? requestedUser)
     {
+        var mode = AuthenticationModes.Name(signIn.Method);
         if (requestedUser is not null)
         {
             throw new OsduException(
                 $"--user does not apply: this profile signs in as the application {config.ClientId} "
-                + $"with a client secret ({AuthenticationModes.ClientCredentials}), not as an account.");
+                + $"with a client secret ({mode}), not as an account.");
         }
 
         if (signIn.Secret is null)
         {
             throw new OsduException(
-                $"This profile signs in with a client secret ({AuthenticationModes.ClientCredentials}), "
+                $"This profile signs in with a client secret ({mode}), "
                 + "but none is set. Set OSDU_CLIENT_SECRET, or ClientSecret in the profile "
                 + "(client_secret in a Python CLI profile).");
         }
 
-        return new MsalClientCredentialsTokenProvider(config, signIn.Secret.Value, loggerFactory);
+        return signIn.Secret.Value;
     }
 
     /// <summary>
