@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.24.0](https://github.com/equinor/osdu-csharp-cli/compare/v0.23.0...v0.24.0) (2026-12-07)
+
+
+### Features
+
+* **auth:** sign in to Keycloak and other OpenID Connect providers ([#106](https://github.com/equinor/osdu-csharp-cli/issues/106)) ([16f35bf](https://github.com/equinor/osdu-csharp-cli/commit/16f35bf96aa33c85c7542d52bd7d32e24a270ba0))
+
+
+### Dependencies
+
+* bump the github-actions group with 3 updates ([#105](https://github.com/equinor/osdu-csharp-cli/issues/105)) ([6badd2c](https://github.com/equinor/osdu-csharp-cli/commit/6badd2cd79aaa2a95592b63154ee209bd6a2802a))
+
 ## [0.23.0](https://github.com/equinor/osdu-csharp-cli/compare/v0.22.0...v0.23.0) (2026-12-01)
 
 
