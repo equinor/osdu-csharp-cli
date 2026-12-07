@@ -17,6 +17,12 @@ internal enum SignInMethod
     /// </summary>
     Azure,
 
+    /// <summary>
+    /// As the application itself, with a client secret, against any OpenID Connect provider
+    /// such as Keycloak, for instance the one of a community (CIMPL) OSDU instance.
+    /// </summary>
+    OidcClientCredentials,
+
     /// <summary>A mode the Python CLI has and osducs does not.</summary>
     Unsupported,
 }
@@ -40,8 +46,15 @@ internal static class AuthenticationModes
     internal const string ClientCredentials = "msal_non_interactive";
     internal const string Azure = "azure";
 
+    /// <summary>Not a Python CLI mode: osducs's own, for providers other than Entra ID.</summary>
+    internal const string OidcClientCredentials = "oidc_client_credentials";
+
     /// <summary>The modes osducs can sign in with, for messages and completion.</summary>
-    internal static readonly string[] Supported = [Interactive, ClientCredentials, Azure];
+    internal static readonly string[] Supported = [Interactive, ClientCredentials, Azure, OidcClientCredentials];
+
+    /// <summary>Whether <paramref name="method"/> signs in as an application with a client secret.</summary>
+    internal static bool UsesClientSecret(SignInMethod method) =>
+        method is SignInMethod.ClientCredentials or SignInMethod.OidcClientCredentials;
 
     /// <summary>
     /// The method <paramref name="mode"/> names. No mode at all is interactive, which is what
@@ -53,6 +66,7 @@ internal static class AuthenticationModes
         var value when value.Equals(Interactive, StringComparison.OrdinalIgnoreCase) => SignInMethod.Interactive,
         var value when value.Equals(ClientCredentials, StringComparison.OrdinalIgnoreCase) => SignInMethod.ClientCredentials,
         var value when value.Equals(Azure, StringComparison.OrdinalIgnoreCase) => SignInMethod.Azure,
+        var value when value.Equals(OidcClientCredentials, StringComparison.OrdinalIgnoreCase) => SignInMethod.OidcClientCredentials,
         _ => SignInMethod.Unsupported,
     };
 
@@ -61,14 +75,16 @@ internal static class AuthenticationModes
     {
         SignInMethod.ClientCredentials => ClientCredentials,
         SignInMethod.Azure => Azure,
+        SignInMethod.OidcClientCredentials => OidcClientCredentials,
         _ => Interactive,
     };
 
     /// <summary>Explains a mode osducs cannot sign in with.</summary>
     internal static string UnsupportedMessage(string mode) =>
         $"Authentication mode '{mode}' is not supported. osducs signs in with {Interactive}, through "
-        + $"a browser, {ClientCredentials}, as an application with a client secret, or {Azure}, "
-        + "through `az login` or an identity Azure provides. Make a profile that uses one of them "
+        + $"a browser, {ClientCredentials}, as an application with a client secret, {Azure}, "
+        + $"through `az login` or an identity Azure provides, or {OidcClientCredentials}, as an application "
+        + "with a client secret against another OpenID Connect provider such as Keycloak. Make a profile that uses one of them "
         + "with `osducs config add <name> --from <profile> --authentication-mode <mode>`.";
 
     /// <summary>

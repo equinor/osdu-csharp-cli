@@ -48,7 +48,11 @@ public static class ConfigCommand
         };
         var server = new Option<string>("--server") { Description = "OSDU base URL, e.g. https://<instance>.energy.azure.com." };
         var partition = new Option<string>("--partition") { Description = "Data partition ID." };
-        var authority = new Option<string>("--authority") { Description = "Entra ID authority, e.g. https://login.microsoftonline.com/<tenant-id>." };
+        var authority = new Option<string>("--authority")
+        {
+            Description = "Entra ID authority, e.g. https://login.microsoftonline.com/<tenant-id>; for "
+                + $"{AuthenticationModes.OidcClientCredentials}, the provider's issuer, e.g. https://<keycloak-host>/realms/<realm>.",
+        };
         var clientId = new Option<string>("--client-id") { Description = "Application (client) ID of the app registration to sign in through." };
         var scopes = new Option<string>("--scopes") { Description = "OAuth scopes, space-separated." };
         var from = new Option<string>("--from")
@@ -61,7 +65,9 @@ public static class ConfigCommand
             Description = $"How the profile signs in: {AuthenticationModes.Interactive}, as you through a browser (the default); "
                 + $"{AuthenticationModes.ClientCredentials}, as the application with a client secret, which is copied with "
                 + $"--from or asked for without being shown, never given as an option; or {AuthenticationModes.Azure}, "
-                + "through `az login` or an identity Azure provides.",
+                + $"through `az login` or an identity Azure provides; or {AuthenticationModes.OidcClientCredentials}, as the "
+                + "application with a client secret against another OpenID Connect provider such as Keycloak, "
+                + "the secret handled as for msal_non_interactive.",
         };
         mode.AcceptAnyCasingFromAmong(AuthenticationModes.Supported);
         var force = new Option<bool>("--force") { Description = "Replace a profile of the same name." };
@@ -95,7 +101,7 @@ public static class ConfigCommand
             var output = Writer(parseResult);
             output.WriteMessage(
                 $"Created {outcome.Path}: {outcome.Written.Server}, partition {outcome.Written.DataPartitionId}");
-            if (AuthenticationModes.Parse(outcome.Written.AuthenticationMode) == SignInMethod.ClientCredentials)
+            if (AuthenticationModes.UsesClientSecret(AuthenticationModes.Parse(outcome.Written.AuthenticationMode)))
             {
                 output.WriteNote(outcome.Written.ClientSecret is null
                     ? $"Signs in as the application {outcome.Written.ClientId}. No client secret is stored, "
@@ -190,12 +196,13 @@ public static class ConfigCommand
             throw new OsduException(
                 $"'{request.From}' uses authentication mode '{settings.AuthenticationMode}', which osducs "
                 + $"does not support. Pass --authentication-mode {AuthenticationModes.Interactive}, "
-                + $"{AuthenticationModes.ClientCredentials} or {AuthenticationModes.Azure} to choose one it does.");
+                + $"{AuthenticationModes.ClientCredentials}, {AuthenticationModes.Azure} or "
+                + $"{AuthenticationModes.OidcClientCredentials} to choose one it does.");
         }
-        if (method == SignInMethod.ClientCredentials && given.User is not null)
+        if (AuthenticationModes.UsesClientSecret(method) && given.User is not null)
         {
             throw new OsduException(
-                $"--user does not apply to {AuthenticationModes.ClientCredentials}, which signs in as the "
+                $"--user does not apply to {AuthenticationModes.Name(method)}, which signs in as the "
                 + "application rather than an account.");
         }
         if (method == SignInMethod.Azure && Blank(given.ClientId) is not null)
@@ -221,7 +228,7 @@ public static class ConfigCommand
         // application. Copied, it was refused, and nothing on the command line could clear it;
         // only --user, which says it means something, is refused. A profile signing in through
         // Azure keeps it, as the account its commands are checked against.
-        if (method == SignInMethod.ClientCredentials && settings.User is not null)
+        if (AuthenticationModes.UsesClientSecret(method) && settings.User is not null)
         {
             LeaveBehind("user", "User", source => source.User);
             settings = settings with { User = null };
@@ -242,24 +249,29 @@ public static class ConfigCommand
         // signed in with it, for the same client ID. A browser profile's secret is a leftover
         // nothing has used, so switching its copy to an application sign-in promoted a value
         // nobody had checked; and given another client ID, it is that application's secret
-        // that is wanted.
-        var copiedSecret = method == SignInMethod.ClientCredentials
-                           && AuthenticationModes.Parse(seed.AuthenticationMode) == SignInMethod.ClientCredentials
+        // that is wanted. Outside Entra ID a client ID means something only to its own issuer,
+        // so an OpenID Connect secret is copied only for the same authority as well: sent to
+        // another, it would hand one provider's secret to a second.
+        var copiedSecret = AuthenticationModes.UsesClientSecret(method)
+                           && AuthenticationModes.Parse(seed.AuthenticationMode) == method
                            && settings.ClientId == seed.ClientId
+                           && (method != SignInMethod.OidcClientCredentials
+                               || string.Equals(settings.Authority?.TrimEnd('/'), seed.Authority?.TrimEnd('/'), StringComparison.Ordinal))
             ? seed.ClientSecret
             : null;
         if (seed.ClientSecret is not null && copiedSecret is null)
             LeaveBehind("client_secret", "ClientSecret", source => source.ClientSecret);
 
+        // Only Entra ID insists on one /.default scope; another provider gets the scopes given.
         IReadOnlyList<string> droppedScopes = [];
-        if (method != SignInMethod.Interactive)
+        if (method is SignInMethod.ClientCredentials or SignInMethod.Azure)
         {
             (var scope, droppedScopes) = ResourceScope(settings.Scopes!, method);
             settings = settings with { Scopes = scope };
         }
 
         // Last, so nothing typed after it can be refused and the secret typed again.
-        if (method == SignInMethod.ClientCredentials)
+        if (AuthenticationModes.UsesClientSecret(method))
             settings = settings with { ClientSecret = copiedSecret ?? AskForSecret(askSecret, settings.ClientId!) };
 
         Directory.CreateDirectory(CliConfig.NativeDirectory);
@@ -693,7 +705,7 @@ public static class ConfigCommand
             output.WriteMessage($"Now using {requested}: {settings.Server}, partition {settings.DataPartitionId}");
             // Switching environment can switch identity, which is not obvious from the name of
             // a profile.
-            if (signIn.Method == SignInMethod.ClientCredentials)
+            if (AuthenticationModes.UsesClientSecret(signIn.Method))
                 output.WriteMessage($"Authenticating as the application {config.ClientId}, with a client secret.");
             else if (signIn.Method == SignInMethod.Azure)
             {
@@ -788,7 +800,7 @@ public static class ConfigCommand
                 ? $"{user} (checked: commands signed in as anyone else are refused)"
                 : "(whoever `az login` or the environment says — `osducs account list` shows who)");
         }
-        else if (signIn.Method == SignInMethod.ClientCredentials)
+        else if (AuthenticationModes.UsesClientSecret(signIn.Method))
         {
             yield return ("client-secret", signIn.Secret is null
                 ? "(not set — set OSDU_CLIENT_SECRET, or ClientSecret in the profile)"
