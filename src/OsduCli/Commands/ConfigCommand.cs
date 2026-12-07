@@ -249,10 +249,14 @@ public static class ConfigCommand
         // signed in with it, for the same client ID. A browser profile's secret is a leftover
         // nothing has used, so switching its copy to an application sign-in promoted a value
         // nobody had checked; and given another client ID, it is that application's secret
-        // that is wanted.
+        // that is wanted. Outside Entra ID a client ID means something only to its own issuer,
+        // so an OpenID Connect secret is copied only for the same authority as well: sent to
+        // another, it would hand one provider's secret to a second.
         var copiedSecret = AuthenticationModes.UsesClientSecret(method)
                            && AuthenticationModes.Parse(seed.AuthenticationMode) == method
                            && settings.ClientId == seed.ClientId
+                           && (method != SignInMethod.OidcClientCredentials
+                               || string.Equals(settings.Authority?.TrimEnd('/'), seed.Authority?.TrimEnd('/'), StringComparison.Ordinal))
             ? seed.ClientSecret
             : null;
         if (seed.ClientSecret is not null && copiedSecret is null)
