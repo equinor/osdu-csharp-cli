@@ -114,7 +114,8 @@ internal sealed class OidcClientCredentialsTokenProvider(
             throw new SignInException($"The authority must be the provider's issuer, an https URL, not '{authority}'.");
 
         var discovery = new Uri(authority.TrimEnd('/') + "/.well-known/openid-configuration");
-        using var response = await Send(new HttpRequestMessage(HttpMethod.Get, discovery), cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Get, discovery);
+        using var response = await Send(request, cancellationToken);
         using var json = Parse(await response.Content.ReadAsStringAsync(cancellationToken));
         if (!response.IsSuccessStatusCode
             || json is null
